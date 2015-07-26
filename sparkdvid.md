@@ -1,5 +1,7 @@
 sparkdvid is a python module that defines input and output functions over RDDs to access DVID.  The module is installed under DVIDSparkServices.sparkdvid.
 
+**Currently read/write in DVID is limited by the throughput of the databases behind DVID.  If the DVID backend is not clustered, the accesses will be throttled and slow.  This is the default behavior currently.**
+
 The key parts of the module are:
 
 * CompressedNumpyArray (custom serialization/deserialization and compression for large numpy arrays)
