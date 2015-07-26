@@ -7,10 +7,10 @@ The current architecture allows users to define their own plugins which inherit 
 Simply define a class with the same name as the file and add to the plugin directory.  That plugin can be specified, along with any custom options, in the json config file for CreateSegmentation.  The main function that needs to be implemented is 'segment':
 
 **Input:**
-* * RDD of grayscale -- (subvolume id, (subvolume, numpy grayscale))
+* RDD of grayscale -- (subvolume id, (subvolume, numpy grayscale))
 
 **Output**
-* * RDD of segments -- (subvolume id, (subvolume, compressed numpy labels))
+* RDD of segments -- (subvolume id, (subvolume, compressed numpy labels))
 
 ## Architectural Decisions
 
