@@ -18,8 +18,8 @@ The algorithm computes a couple standard similarity measures like Variation of I
 
 * Introduces the notion of a comparison type.  The services allows comparisons to be made over voxels or other particular points such as skeletal points or synapses.  There is special handling of synapses points for use in connectomic applications.
 
-* A body goodness measure that scores by the maximum overlap a label (given some constraints)
+* A body goodness measure that scores by the maximum overlap of a segmentation label (given some constraints)
 
-* Some options to filter noise in the ground truth segmentation (such as edge dilation and small body filters).
+* Some options to filter noise in the ground truth segmentation (such as edge dilation and small body filters) to provide a more robust comparison.
 
 
