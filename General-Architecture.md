@@ -1,4 +1,4 @@
-DVIDSparkServices uses PySpark to orchestrate and perform computation on large image datasets.  For many operations involving access of large data, the package uses the [DVID](https://github.com/janelia-flyem/dvid) API, a distributed, version, image-oriented datastore.  .  More details on other parts of DVIDSparkServices are described in subsequent pages:  
+DVIDSparkServices uses PySpark to orchestrate and perform computation on large image datasets.  For many operations involving access of large data, the package uses the [DVID](https://github.com/janelia-flyem/dvid) API, a distributed, version, image-oriented datastore.  More details on other parts of DVIDSparkServices are described in subsequent pages:  
 
 * sparkdvid for RDD access of DVID (may eventually become a separate GIT package)
 * workflow system (see the README for a discussion on how to call a custom workflow)
