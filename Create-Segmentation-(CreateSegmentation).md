@@ -2,15 +2,23 @@ The algorithm space for image segmentation is vast, and so is the size of the da
 
 ## Defining a Custom Segmentation Plugin
 
-The current architecture allows users to define their own plugins which inherit from the Segmentor class in DVIDSparkServices.reconutils.Segmentor.  A simple (untested) placeholder example is located in DVIDSparkServices/reconutils/plugins.  Also, Segmentor implements a naive watershed strategy if nothing is defined (tested).
+The current architecture allows users to define their own plugins which inherit from the `Segmentor` class in `DVIDSparkServices.reconutils.Segmentor`.  A simple (untested) placeholder example is located in `DVIDSparkServices/reconutils/plugins`.  Also, `Segmentor` implements a naive watershed strategy if nothing is defined (tested).
 
-Simply define a class with the same name as the file and add to the plugin directory.  That plugin can be specified, along with any custom options, in the json config file for CreateSegmentation.  The main function that needs to be implemented is 'segment':
+Simply define a class with the same name as the file and add to the plugin directory.  That plugin can be specified, along with any custom options, in the json config file for `CreateSegmentation`.  The main function that needs to be implemented is `segment()`:
 
-**Input:**
-* RDD of grayscale -- (subvolume id, (subvolume, numpy grayscale))
+```python
+def segment(self, gray_chunks):
+    """
+    Simple, default seeded watershed off of grayscale
+    Overwrite with custom implementation.
 
-**Output**
-* RDD of segments -- (subvolume id, (subvolume, compressed numpy labels))
+    Args:
+        gray_chunks (RDD) = (subvolume key, (subvolume, numpy grayscale))
+    Returns:
+        segmentation (RDD) as (subvolume key, (subvolume, numpy compressed array))
+
+    """
+```
 
 ## Architectural Decisions
 
