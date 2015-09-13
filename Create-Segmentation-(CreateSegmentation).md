@@ -2,23 +2,30 @@ The algorithm space for image segmentation is vast, and so is the size of the da
 
 ## Defining a Custom Segmentation Plugin
 
-The current architecture allows users to define their own plugins which inherit from the `Segmentor` class in `DVIDSparkServices.reconutils.Segmentor`.  A simple (untested) placeholder example is located in `DVIDSparkServices/reconutils/plugins`.  Also, `Segmentor` implements a naive watershed strategy if nothing is defined (tested).
+The current architecture allows users to define their own plugins which inherit from the `Segmentor` class in `DVIDSparkServices.reconutils.Segmentor`.  A simple placeholder example is located in `DVIDSparkServices/reconutils/plugins` called `DefaultGrayOnly`.
 
-Simply define a class with the same name as the file and add to the plugin directory.  That plugin can be specified, along with any custom options, in the json config file for `CreateSegmentation`.  The main function that needs to be implemented is `segment()`:
+Simply define a class with the same name as the file and add to the plugin directory.  That plugin can be specified, along with any custom options, in the json config file for `CreateSegmentation`.  The main function that needs customication is `segment()`:
 
 ```python
 def segment(self, gray_chunks):
-    """
-    Simple, default seeded watershed off of grayscale
-    Overwrite with custom implementation.
-
-    Args:
-        gray_chunks (RDD) = (subvolume key, (subvolume, numpy grayscale))
-    Returns:
-        segmentation (RDD) as (subvolume key, (subvolume, numpy compressed array))
-
-    """
+       """Top-level pipeline (can overwrite) -- gray RDD => label RDD.                              
+                                                                                                     
+        Defines a segmentation workflow consisting of voxel prediction,                              
+        watershed, and agglomeration.  One can overwrite specific functions                          
+        or the entire workflow as long as RDD input and output constraints                           
+        are statisfied.  RDD transforms should preserve the partitioner --                           
+        subvolume id is the key.                                                                     
+                                                                                                     
+        Args:                                                                                        
+            gray_chunks (RDD) = (subvolume key, (subvolume, numpy grayscale))                        
+        Returns:                                                                                     
+            segmentation (RDD) as (subvolume key, (subvolume, numpy compressed array))               
+                                                                                                     
+        """                                                           
 ```
+
+Currently, this function implements a typical EM segmentation pipeline and calls three functions: predict_voxels (for voxel classification), create_supervoxels (to create supervoxels from the voxel prediction), and agglomerate_supervoxels (merge supervoxels to create a final segmentation).  The watershed defaults to a seeded
+watershed (please see this file for details on options).  The other functions are essentially no-ops.  A developer might create a plugin that only performs voxel prediction or agglomeration as appropriate.  In other words, the entire `segment` function need not be overwritten.
 
 ## Architectural Decisions
 
