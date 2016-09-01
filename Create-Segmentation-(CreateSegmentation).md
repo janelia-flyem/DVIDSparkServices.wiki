@@ -1,10 +1,96 @@
-The algorithm space for image segmentation is vast, and so is the size of the datasets.  Because of this, the create segmentation workflow implements a very light-weight solution that simply divides the volume into overlapping regions, performs segmentation on each one, and stitches the results.
+The algorithm space for image segmentation is vast, and so is the size of the datasets.  Because of this, the `CreateSegmentation` workflow implements a simple solution that simply divides the volume into overlapping regions, performs segmentation on each one (in parallel), and stitches the results into a single segmentation with globally consistent labels.
 
 ## Defining a Custom Segmentation Plugin
 
-The current architecture allows users to define their own plugins which inherit from the `Segmentor` class in `DVIDSparkServices.reconutils.Segmentor`.  A simple placeholder example is located in `DVIDSparkServices/reconutils/plugins` called `DefaultGrayOnly`.
+The `CreateSegmentation` workflow implements the basic outline of the computation, but delegates the actual segmentation and stitching work to a different class, the `Segmentor`.
 
-Simply define a class with the same name as the file and add to the plugin directory.  That plugin can be specified, along with any custom options, in the json config file for `CreateSegmentation`.  The main function that needs customication is `segment()`:
+The basic outline of `CreateSegmentation` is as follows:
+
+1. Divide the ROI into a list of (overlapping) blocks (e.g. 512^3 each).  Store this as a list of lightweight `Subvolume` objects, which specify the block geometries.
+2. Split the list of Subvolumes into groups ("iterations"), to be processed in sequence.
+3. For each iteration group:
+  1. Fetch the grayscale data for each block from DVID
+  2. Call `Segmentor.segment()` with the list of Subvolumes and the corresponding list of grayscale data.
+  3. Retain the results (the segmentation blocks), as well as the list of `max_id`s for each block.
+4. Once all iterations have completed, call `Segmentor.stitch()`
+5. Write the stitched results to DVID
+
+In the `Segmentor.segment()` method, the workload is divided into the following steps:
+
+1. Detect large 'background' regions that lie outside the area of interest for segmentation.
+2. Predict voxel classes for every grayscale pixel (return an N-channel volume, `float32`).
+3. Create a label volume of supervoxels (`uint32`).
+4. Aggregate supervoxels into final segments (`uint32`).
+
+Each of the above steps can be customized with an arbitrary Python function.  The function to use for each step is specified in your config file for the `CreateSegmenation` workflow.  For example:
+
+```json
+{
+    "dvid-info": {
+        "dvid-server": "emdata1:7000",
+        "uuid": "deadbeef",
+        "segmentation-name": "my_segmentation",
+        "roi": "seven_column_roi",
+        "grayscale": "grayscale"
+    },
+    "options": {
+        "segmentor": {
+            "class" : "DVIDSparkServices.reconutils.Segmentor.Segmentor",
+            "configuration": {
+                "background-mask" : {
+                    "function": "mymodule.my_special_function_for_finding_non_neuropil"
+                },
+                "predict-voxels" : {
+                    "function": "mymodule.awesome_voxel_prediction_function"
+                },
+                "create-supervoxels" : {
+                    "function": "mymodule.awesome_watershed"
+                },
+                "agglomerate-supervoxels" : {
+                    "function": "mymodule.agglomerate_with_gusto"
+                }
+            }
+        },
+        "stitch-algorithm" : "medium"
+    }
+}
+```
+
+Using the above config, your custom segmentation functions will be called, assuming `mymodule` is available somewhere on Python's `sys.path` (e.g. via `PYTHONPATH`).
+
+The expected signature for each of the above functions is as follows:
+
+```python
+# gray (3D zyx) -> mask (3D zyx)
+background_mask(gray, **parameters)
+
+# gray (3D zyx), mask (3D zyx) -> predictions (4D zyxc)
+predict_voxels(gray, mask, **parameters)
+
+# predictions (4D zyxc), mask (3D zyx) -> supervoxels (3D zyx)
+create_supervoxels(prediction, mask, **parameters)
+
+# gray (3D zyx), predictions (4D zyxc), supervoxels (3D zyx) -> segmentation (3D zyx)
+agglomeration_supervoxels(gray, predictions, supervoxels, **parameters)
+```
+
+Parameters are optional.  If you provide them in your config as shown below, they are passed to your function as keyword arguments (as shown above):
+
+```json
+...
+    "predict-voxels" : {
+      "function": "mymodule.awesome_voxel_prediction_function",
+      "parameters": {
+        "classifier_file": "/path/to/myclassifier.h5",
+        "beta": 0.5
+      }
+    },
+...
+```
+
+If the above pipeline (mask, predictions, supervoxels, agglomeration) is not suitable at all for your needs, the current architecture also allows users to define their own plugins from scratch -- as long as they from the `Segmentor` class in `DVIDSparkServices.reconutils.Segmentor`.  In your config, replace the "segmentor:class" with your own Segmentor subclass.  A simple placeholder example is located in `DVIDSparkServices/reconutils/plugins` called `DefaultGrayOnly`.
+
+Simply define a class with the same name as the file and add to the plugin directory.  That plugin can be specified, along with any custom options, in the json config file for `CreateSegmentation`.  The main function that needs customization is `segment()`:
 
 ```python
 def segment(self, gray_chunks):
@@ -23,9 +109,6 @@ def segment(self, gray_chunks):
                                                                                                      
         """                                                           
 ```
-
-Currently, this function implements a typical EM segmentation pipeline and calls three functions: predict_voxels (for voxel classification), create_supervoxels (to create supervoxels from the voxel prediction), and agglomerate_supervoxels (merge supervoxels to create a final segmentation).  The watershed defaults to a seeded
-watershed (please see this file for details on options).  The other functions are essentially no-ops.  A developer might create a plugin that only performs voxel prediction or agglomeration as appropriate.  In other words, the entire `segment` function need not be overwritten.
 
 ## Architectural Decisions
 
