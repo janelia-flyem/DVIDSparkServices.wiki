@@ -1,5 +1,27 @@
 The algorithm space for image segmentation is vast, and so is the size of the datasets.  Because of this, the `CreateSegmentation` workflow implements a simple solution that simply divides the volume into overlapping regions, performs segmentation on each one (in parallel), and stitches the results into a single segmentation with globally consistent labels.
 
+## Architectural Decisions
+
+It is important to provide reasonable context for a segmentation algorithm to perform well.  The package currently defaults to 512x512x512 regions as a size that will fit in a single-machine's memory and also provide reasonable context.  It is also important to provide some overlap to enable stitching between the subvolumes.
+
+The current workflow is rather restricted to this batch and stitch technique.  However, implementing this simple infrastructure in Spark allows for potential future enhancements in solving large global constraints or performing operations that require fast, distributed in-memory operations.  The goal of this workflow long-term is to become more modular/componentized and to allow for more sophisticated workflows going forward.  It is also should make large-volume segmentation and exploration accessible to a larger audience.
+
+## Generic segmentation config options
+
+Besides the `Segmentor` customization options explained below, the `CreateSegmentation` workflow supports several options that can be applied regardless of plugin behavior.  See the explanations in the [`CreateSegmentation` schema](https://github.com/janelia-flyem/DVIDSparkServices/blob/master/workflows/CreateSegmentation.py) for details.
+
+## Iterations
+
+Instead of scheduling all the work in one big job, you may request that the segmentation workload (the set of blocks to process) be split up into multiple batches, a.k.a. "iterations".  If you set the `"iteration-size"` config parameter, then each batch of blocks will be compeltely processed (grayscale -> voxel prediction -> supervoxels -> agglomeration), before the next batch starts.  This is particularly useful when used in combination with checkpoints.
+
+## Checkpoints
+
+The `CreateSegmentation` workflow has a concept of "checkpoints", in which the block-wise segmentation (before stitching) is serialized to disk.  To enable *saving* of the checkpoint, provide a `"checkpoint-dir"` in your config file.  To enable *using* a previously saved checkpoint, provide both a `"checkpoint-dir"` and specify `"checkpoint": "segmentation"` in your config.
+
+In a future version of DVIDSparkServices, checkpointing after the voxel predictions step will also be supported.
+
+Note: The checkpoint is updated at the end of each iteration.
+
 ## Defining a Custom Segmentation Plugin
 
 The `CreateSegmentation` workflow implements the basic outline of the computation, but delegates the actual segmentation and stitching work to a different class, the `Segmentor`.
@@ -110,8 +132,23 @@ def segment(self, gray_chunks):
         """                                                           
 ```
 
-## Architectural Decisions
+## Built-in plugins
 
-It is important to provide reasonable context for a segmentation algorithm to perform well.  The package currently defaults to 512x512x512 regions as a size that will fit in a single-machine's memory and also provide reasonable context.  It is also important to provide some overlap to enable stitching between the subvolumes.
+Several plugins are already implemented in the DVIDSparkServices repo itself.  See [DVIDSparkServices/reconutils/plugins/README.md](https://github.com/janelia-flyem/DVIDSparkServices/tree/master/DVIDSparkServices/reconutils/plugins) for details.
 
-The current workflow is rather restricted to this batch and stitch technique.  However, implementing this simple infrastructure in Spark allows for potential future enhancements in solving large global constraints or performing operations that require fast, distributed in-memory operations.  The goal of this workflow long-term is to become more modular/componentized and to allow for more sophisticated workflows going forward.  It is also should make large-volume segmentation and exploration accessible to a larger audience.
+## Example config files
+
+### FIB-25
+
+FIB-25 was originally segmented using a different system (not DVIDSparkServices).  An example config file for segmenting FIB-25 can be found in the following directory:
+/groups/flyem/data/scratchspace/classifiers/fib25-july/fib25-config.json
+
+### FIB-19
+
+FIB-19 was segmented using this config:
+/groups/flyem/data/scratchspace/classifiers/fib19_experimental/two-stage-ilp/production-run-config.json
+
+### CX/PB
+
+The current version of the CX segmentation used the following config:
+/groups/flyem/data/scratchspace/classifiers/pb-june2016/pb-config-simple-predict.json
